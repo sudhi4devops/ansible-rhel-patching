@@ -1,0 +1,44 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 3 * * 1"   # weekly: catch breakage from new RHEL/Rocky packages
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ansible ansible-lint yamllint
+      - run: ansible-galaxy collection install -r requirements.yml
+      - name: yamllint
+        run: yamllint .
+      - name: ansible-lint (production profile)
+        run: ansible-lint
+      - name: syntax check
+        run: |
+          ansible-playbook --syntax-check playbooks/patch.yml
+          ansible-playbook --syntax-check playbooks/precheck.yml
+
+  molecule:
+    name: molecule (Rocky Linux 8)
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ansible molecule "molecule-plugins[docker]" docker
+      - run: ansible-galaxy collection install -r requirements.yml
+      - name: Converge, idempotence and verify
+        run: molecule test
+        env:
+          PY_COLORS: "1"
+          ANSIBLE_FORCE_COLOR: "1"

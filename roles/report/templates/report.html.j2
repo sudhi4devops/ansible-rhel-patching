@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Patch report</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #ccc; padding: .4rem .6rem; text-align: left; }
+  th { background: #1f3a5f; color: #fff; }
+  .bad { background: #fde2e1; }
+</style>
+</head>
+<body>
+<h1>RHEL patch report</h1>
+<p>{{ ansible_play_hosts_all | length }} host(s) in scope.</p>
+<table>
+<tr><th>Host</th><th>OS</th><th>Kernel before</th><th>Kernel after</th><th>Packages</th><th>Rebooted</th><th>Services down</th></tr>
+{% for h in ansible_play_hosts_all %}
+{% set v = hostvars[h] %}
+<tr{% if v.postcheck_stopped_services | default([]) | length > 0 %} class="bad"{% endif %}>
+<td>{{ h }}</td>
+<td>{{ v.ansible_distribution | default('') }} {{ v.ansible_distribution_version | default('') }}</td>
+<td>{{ v.precheck_kernel_before | default('n/a') }}</td>
+<td>{{ v.postcheck_kernel_after | default('n/a') }}</td>
+<td>{{ v.patch_changed_packages | default(0) }}</td>
+<td>{{ v.patch_rebooted | default(false) }}</td>
+<td>{{ v.postcheck_stopped_services | default([]) | join(', ') }}</td>
+</tr>
+{% endfor %}
+</table>
+</body>
+</html>

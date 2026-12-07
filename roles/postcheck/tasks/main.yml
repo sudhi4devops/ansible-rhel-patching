@@ -1,0 +1,35 @@
+- name: Refresh facts after patching
+  ansible.builtin.setup:
+    gather_subset: ["!all", "!min", kernel]
+
+- name: Collect services after patching
+  ansible.builtin.service_facts:
+
+- name: Find services that were running before but are not now
+  ansible.builtin.set_fact:
+    postcheck_stopped_services: >-
+      {{ precheck_running_services | default([])
+         | reject('in', ansible_facts.services | dict2items
+                        | selectattr('value.state', 'equalto', 'running')
+                        | map(attribute='key') | list)
+         | list }}
+
+- name: Fail if any previously running service is down
+  ansible.builtin.assert:
+    that: postcheck_stopped_services | length == 0
+    fail_msg: "Services not running after patching: {{ postcheck_stopped_services | join(', ') }}"
+    success_msg: "All previously running services are up"
+
+- name: Application health checks
+  ansible.builtin.uri:
+    url: "{{ item.url }}"
+    status_code: "{{ item.status | default(200) }}"
+  loop: "{{ postcheck_http_checks }}"
+  retries: 5
+  delay: 10
+  register: postcheck_http
+  until: postcheck_http is succeeded
+
+- name: Record kernel after patching
+  ansible.builtin.set_fact:
+    postcheck_kernel_after: "{{ ansible_kernel }}"

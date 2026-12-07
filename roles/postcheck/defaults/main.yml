@@ -1,0 +1,5 @@
+postcheck_http_checks: []
+# Example:
+# postcheck_http_checks:
+#   - url: http://localhost:8080/health
+#     status: 200

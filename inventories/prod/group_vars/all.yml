@@ -1,0 +1,14 @@
+ansible_user: ansible
+ansible_become: true
+
+# Red Hat Satellite
+satellite_server: satellite.example.com
+satellite_org: Example_Org
+satellite_activation_key: "rhel8-{{ patch_lifecycle_env }}"
+
+# Patch policy
+patch_lifecycle_env: "{{ 'Production' if inventory_dir is search('prod') else 'Library' }}"
+patch_security_only: false
+patch_exclude_packages:
+  - "kernel-rt*"
+patch_reboot_allowed: true

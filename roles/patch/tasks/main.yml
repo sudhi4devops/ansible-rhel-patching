@@ -1,0 +1,46 @@
+- name: Register with Satellite (first run only)
+  community.general.redhat_subscription:
+    state: present
+    server_hostname: "{{ satellite_server }}"
+    org_id: "{{ satellite_org }}"
+    activationkey: "{{ satellite_activation_key }}"
+  when: patch_register_with_satellite | bool
+
+- name: Refresh repository metadata
+  ansible.builtin.command: dnf makecache --refresh
+  changed_when: false
+
+- name: Apply updates  # noqa: package-latest (patching is the point of this role)
+  ansible.builtin.dnf:
+    name: "*"
+    state: latest
+    security: "{{ patch_security_only | bool }}"
+    exclude: "{{ patch_exclude_packages }}"
+    update_cache: false
+  register: patch_result
+
+- name: Ensure dnf-utils is present for needs-restarting
+  ansible.builtin.dnf:
+    name: dnf-utils
+    state: present
+
+- name: Check whether a reboot is required
+  ansible.builtin.command: needs-restarting -r
+  register: patch_needs_restart
+  changed_when: false
+  failed_when: patch_needs_restart.rc not in [0, 1]
+
+- name: Reboot when the kernel or core libraries changed
+  ansible.builtin.reboot:
+    reboot_timeout: "{{ patch_reboot_timeout }}"
+    msg: "Rebooting after patching by Ansible"
+  when:
+    - patch_needs_restart.rc == 1
+    - patch_reboot_allowed | bool
+    - ansible_virtualization_type not in ["docker", "podman", "container"]
+  register: patch_reboot
+
+- name: Record patch outcome
+  ansible.builtin.set_fact:
+    patch_changed_packages: "{{ patch_result.results | default([]) | length }}"
+    patch_rebooted: "{{ patch_reboot is changed }}"

@@ -1,0 +1,78 @@
+# RHEL Patch Automation — Ansible + Red Hat Satellite
+
+![ci](https://github.com/sudhi4devops/ansible-rhel-patching/actions/workflows/ci.yml/badge.svg)
+![Ansible](https://img.shields.io/badge/Ansible-production%20profile-EE0000?logo=ansible)
+![RHEL](https://img.shields.io/badge/RHEL-8%20%7C%209-EE0000?logo=redhat)
+
+Automates the monthly patch cycle for a fleet of **RHEL 8/9 servers** fed by **Red Hat Satellite**:
+pre-checks, **rolling** updates in waves, conditional reboots, post-checks that prove services came back, and an
+HTML/CSV **patch report** for the change record. Tested on every commit with **Molecule** on Rocky Linux 8.
+
+## Flow
+
+```mermaid
+flowchart TB
+  S[Satellite content view<br/>published & promoted] --> W1
+  subgraph Run["ansible-playbook playbooks/patch.yml (serial 25%, max_fail 10%)"]
+    W1[wave1_canary] --> W2[wave2 app & web] --> W3[wave3 databases<br/>serial: 1]
+  end
+  subgraph Host["per host"]
+    P1[precheck<br/>OS · disk space · Satellite reachable<br/>snapshot running services & kernel] --> P2[patch<br/>dnf update · exclusions · security-only option]
+    P2 --> P3{needs-restarting -r}
+    P3 -- reboot needed --> P4[reboot & wait]
+    P3 -- no --> P5
+    P4 --> P5[postcheck<br/>services that were up are up · HTTP health checks]
+  end
+  W1 -.-> Host
+  Run --> R[report<br/>reports/patch-report-DATE.html/.csv]
+```
+
+## Why it is built this way
+
+| Concern | Approach |
+|---|---|
+| Don't take the whole estate down | `serial` batches + `max_fail_percentage: 10`; databases patched **one at a time** |
+| Find problems early | **Canary wave** goes first in production |
+| Don't patch a sick server | Pre-checks for OS version, free space on `/`, `/var`, `/boot`, Satellite reachability |
+| Only reboot when needed | `needs-restarting -r` decides; skipped automatically inside containers |
+| Prove the server is healthy afterwards | Compares running services **before vs after**, plus optional HTTP health checks |
+| Evidence for change management | CSV + HTML report: kernel before/after, packages updated, reboot, failed services |
+| Controlled content | Hosts consume Satellite **content views per lifecycle environment** (`Library` → `Production`) |
+| Code quality | `ansible-lint` **production profile**, `yamllint`, syntax checks |
+| It actually works | **Molecule** converge → **idempotence** → verify ("no updates left") on Rocky Linux 8, weekly scheduled run |
+
+## Usage
+
+```bash
+ansible-galaxy collection install -r requirements.yml
+
+# Before the window: readiness and pending update counts, no changes
+ansible-playbook playbooks/precheck.yml -i inventories/prod/hosts.yml
+
+# Patch wave by wave
+ansible-playbook playbooks/patch.yml -i inventories/prod/hosts.yml -l wave1_canary
+ansible-playbook playbooks/patch.yml -i inventories/prod/hosts.yml -l wave2
+ansible-playbook playbooks/patch.yml -i inventories/prod/hosts.yml -l wave3_databases
+
+# Security errata only
+ansible-playbook playbooks/patch.yml -e patch_security_only=true
+```
+
+Reports are written to `reports/` on the control node.
+
+## Layout
+
+```
+playbooks/{patch,precheck}.yml
+roles/
+  precheck/    # OS, disk, Satellite, baseline of services & kernel
+  patch/       # Satellite registration (optional), dnf update, reboot logic
+  postcheck/   # service comparison, HTTP checks
+  report/      # CSV + HTML report
+inventories/{lab,prod}/      # prod uses patch waves
+molecule/default/            # Rocky Linux 8 test scenario
+```
+
+## License
+
+MIT

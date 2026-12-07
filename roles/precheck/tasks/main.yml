@@ -1,0 +1,50 @@
+- name: Gather mount facts
+  ansible.builtin.setup:
+    gather_subset: [hardware, "!facter", "!ohai"]
+
+- name: Confirm this is RHEL/Rocky/Alma 8 or 9
+  ansible.builtin.assert:
+    that:
+      - ansible_os_family == "RedHat"
+      - ansible_distribution_major_version in ["8", "9"]
+    fail_msg: "{{ inventory_hostname }} runs {{ ansible_distribution }} {{ ansible_distribution_version }}, which this playbook does not support"
+
+- name: Check free space on critical filesystems
+  ansible.builtin.assert:
+    that: >-
+      (ansible_mounts | selectattr('mount', 'equalto', item.key) | map(attribute='size_available') | first | default(0))
+      >= item.value * 1024 * 1024
+    fail_msg: "{{ item.key }} has less than {{ item.value }} MB free"
+    quiet: true
+  loop: "{{ precheck_min_free_mb | dict2items }}"
+  when: ansible_mounts | selectattr('mount', 'equalto', item.key) | list | length > 0
+
+- name: Verify Satellite is reachable
+  ansible.builtin.wait_for:
+    host: "{{ satellite_server }}"
+    port: "{{ precheck_satellite_port }}"
+    timeout: 10
+  when: precheck_check_satellite | bool
+
+- name: Record running kernel before patching
+  ansible.builtin.set_fact:
+    precheck_kernel_before: "{{ ansible_kernel }}"
+
+- name: Collect running services before patching
+  ansible.builtin.service_facts:
+
+- name: Remember which services were running
+  ansible.builtin.set_fact:
+    precheck_running_services: >-
+      {{ ansible_facts.services | dict2items
+         | selectattr('value.state', 'equalto', 'running')
+         | map(attribute='key') | list }}
+
+- name: List pending updates
+  ansible.builtin.dnf:
+    list: updates
+  register: precheck_pending
+
+- name: Summarise pending updates
+  ansible.builtin.debug:
+    msg: "{{ precheck_pending.results | length }} package update(s) pending on {{ inventory_hostname }}"

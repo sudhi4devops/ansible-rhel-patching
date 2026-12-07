@@ -1,0 +1,22 @@
+- name: Create report directory on the control node
+  ansible.builtin.file:
+    path: "{{ report_dir }}"
+    state: directory
+    mode: "0755"
+  delegate_to: localhost
+  run_once: true
+  become: false
+
+- name: Write patch report (CSV + HTML)
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ report_dir }}/patch-report-{{ report_timestamp }}.{{ item.ext }}"
+    mode: "0644"
+  loop:
+    - { src: report.csv.j2, ext: csv }
+    - { src: report.html.j2, ext: html }
+  vars:
+    report_timestamp: "{{ hostvars[ansible_play_hosts_all[0]]['ansible_date_time']['date'] | default('run') }}"
+  delegate_to: localhost
+  run_once: true
+  become: false

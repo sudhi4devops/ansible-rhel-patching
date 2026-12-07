@@ -1,0 +1,5 @@
+host,os,kernel_before,kernel_after,packages_updated,rebooted,services_down
+{% for h in ansible_play_hosts_all %}
+{% set v = hostvars[h] %}
+{{ h }},{{ v.ansible_distribution | default('') }} {{ v.ansible_distribution_version | default('') }},{{ v.precheck_kernel_before | default('n/a') }},{{ v.postcheck_kernel_after | default('n/a') }},{{ v.patch_changed_packages | default(0) }},{{ v.patch_rebooted | default(false) }},{{ v.postcheck_stopped_services | default([]) | join(' ') }}
+{% endfor %}

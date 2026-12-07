@@ -1,0 +1,7 @@
+precheck_min_free_mb:
+  /: 1024
+  /var: 2048
+  /boot: 200
+precheck_required_services: []
+precheck_satellite_port: 443
+precheck_check_satellite: true

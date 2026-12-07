@@ -1,0 +1,14 @@
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: No updates should remain after converge
+      ansible.builtin.dnf:
+        list: updates
+      register: remaining
+
+    - name: Assert the host is fully patched
+      ansible.builtin.assert:
+        that: remaining.results | length == 0
+        fail_msg: "{{ remaining.results | length }} updates still pending"

@@ -1,0 +1,7 @@
+# Dry run before a maintenance window: checks and pending update counts, no changes.
+- name: Pre-patch readiness check
+  hosts: rhel8
+  become: true
+  gather_facts: true
+  roles:
+    - role: precheck

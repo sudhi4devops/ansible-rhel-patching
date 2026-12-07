@@ -1,0 +1,5 @@
+patch_security_only: false
+patch_exclude_packages: []
+patch_reboot_allowed: true
+patch_reboot_timeout: 900
+patch_register_with_satellite: false

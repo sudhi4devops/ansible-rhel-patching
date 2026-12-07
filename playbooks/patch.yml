@@ -1,0 +1,29 @@
+# Rolling patch of RHEL servers.
+#   ansible-playbook playbooks/patch.yml -i inventories/prod/hosts.yml -l wave1_canary
+#   ansible-playbook playbooks/patch.yml -i inventories/prod/hosts.yml -l wave2
+- name: Patch RHEL servers in rolling batches
+  hosts: rhel8
+  become: true
+  serial: "{{ patch_serial | default('25%') }}"
+  max_fail_percentage: 10
+  gather_facts: true
+
+  pre_tasks:
+    - name: Pre-patch checks
+      ansible.builtin.include_role:
+        name: precheck
+
+  roles:
+    - role: patch
+
+  post_tasks:
+    - name: Post-patch verification
+      ansible.builtin.include_role:
+        name: postcheck
+
+- name: Build patch report
+  hosts: rhel8
+  gather_facts: false
+  become: false
+  roles:
+    - role: report

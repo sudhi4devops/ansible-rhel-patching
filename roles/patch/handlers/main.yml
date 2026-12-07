@@ -1,0 +1,3 @@
+- name: Restart patched services
+  ansible.builtin.debug:
+    msg: "Services are restarted by the reboot step or needs-restarting -s"
