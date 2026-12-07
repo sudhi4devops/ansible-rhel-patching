@@ -1,0 +1,6 @@
+# ansible-core 2.16 is the last release that can manage RHEL 8 hosts (Python 3.6 + dnf bindings).
+# Move to a newer ansible-core once the fleet is on RHEL 9.
+ansible-core>=2.16,<2.17
+molecule>=24.2
+molecule-plugins[docker]>=23.5
+docker

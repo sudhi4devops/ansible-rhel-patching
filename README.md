@@ -73,6 +73,12 @@ inventories/{lab,prod}/      # prod uses patch waves
 molecule/default/            # Rocky Linux 8 test scenario
 ```
 
+## RHEL 8 compatibility
+
+`ansible-core` 2.17 and later can't manage RHEL 8 hosts: they need Python 3.8+ on the managed node, and the `dnf`
+module needs the system Python 3.6 bindings. CI therefore pins **ansible-core 2.16** (`requirements-dev.txt`) for
+the Rocky Linux 8 Molecule run. Once the fleet is on RHEL 9, newer releases work too.
+
 ## License
 
 MIT
