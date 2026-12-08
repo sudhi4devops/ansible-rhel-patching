@@ -13,7 +13,7 @@ updates:
     groups:
       actions:
         patterns: ["*"]
-        update-types: [minor, patch]
+        update-types: [major, minor, patch]
   - package-ecosystem: pip
     directories: ["/"]
     schedule:
@@ -26,3 +26,7 @@ updates:
       python:
         patterns: ["*"]
         update-types: [minor, patch]
+    ignore:
+      # ansible-core 2.17+ cannot manage RHEL 8 targets (Python 3.6): stay on 2.16 until the fleet is RHEL 9
+      - dependency-name: ansible-core
+        versions: [">=2.17"]
