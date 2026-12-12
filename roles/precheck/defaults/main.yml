@@ -5,3 +5,9 @@ precheck_min_free_mb:
 precheck_required_services: []
 precheck_satellite_port: 443
 precheck_check_satellite: true
+
+# Optional LVM snapshot of the root LV before patching (rollback with lvconvert --merge).
+patch_snapshot_enabled: false
+patch_snapshot_size: 2G
+patch_snapshot_tag: pre_patch
+patch_snapshot_name: "pre_patch_{{ now(fmt='%Y%m%d') }}"

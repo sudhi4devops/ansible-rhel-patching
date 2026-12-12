@@ -26,6 +26,10 @@
     timeout: 10
   when: precheck_check_satellite | bool
 
+- name: Take an LVM snapshot of the root volume
+  ansible.builtin.include_tasks: snapshot.yml
+  when: patch_snapshot_enabled | bool
+
 - name: Record running kernel before patching
   ansible.builtin.set_fact:
     precheck_kernel_before: "{{ ansible_kernel }}"

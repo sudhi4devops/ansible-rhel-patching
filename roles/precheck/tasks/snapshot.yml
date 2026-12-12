@@ -1,0 +1,55 @@
+- name: Find the device mounted on /
+  ansible.builtin.command: findmnt --noheadings --output SOURCE /
+  register: precheck_root_source
+  changed_when: false
+
+- name: Look up the volume group and logical volume behind /
+  ansible.builtin.command: >-
+    lvs --noheadings --separator : --options vg_name,lv_name {{ precheck_root_source.stdout | trim }}
+  register: precheck_root_lv
+  changed_when: false
+  failed_when: false
+
+- name: Fail if / is not on LVM
+  ansible.builtin.assert:
+    that: precheck_root_lv.rc == 0 and ':' in precheck_root_lv.stdout
+    fail_msg: "patch_snapshot_enabled is true but / ({{ precheck_root_source.stdout | trim }}) is not an LVM logical volume"
+    quiet: true
+
+- name: Remember the root volume group and logical volume
+  ansible.builtin.set_fact:
+    precheck_root_vg: "{{ (precheck_root_lv.stdout | trim).split(':')[0] }}"
+    precheck_root_lvname: "{{ (precheck_root_lv.stdout | trim).split(':')[1] }}"
+
+- name: Check whether today's snapshot already exists
+  ansible.builtin.command: lvs --noheadings --options lv_name {{ precheck_root_vg }}/{{ patch_snapshot_name }}
+  register: precheck_snapshot_exists
+  changed_when: false
+  failed_when: false
+
+- name: Read free space in the volume group
+  ansible.builtin.command: vgs --noheadings --units b --nosuffix --options vg_free {{ precheck_root_vg }}
+  register: precheck_vg_free
+  changed_when: false
+  when: precheck_snapshot_exists.rc != 0
+
+- name: Check the volume group has room for the snapshot
+  ansible.builtin.assert:
+    that: (precheck_vg_free.stdout | trim | int) >= (patch_snapshot_size | human_to_bytes)
+    fail_msg: >-
+      Volume group {{ precheck_root_vg }} has {{ (precheck_vg_free.stdout | trim | int) | human_readable }} free,
+      not enough for a {{ patch_snapshot_size }} snapshot
+    quiet: true
+  when: precheck_snapshot_exists.rc != 0
+
+- name: Create a tagged snapshot of the root logical volume
+  ansible.builtin.command: >-
+    lvcreate --snapshot --size {{ patch_snapshot_size }}
+    --name {{ patch_snapshot_name }} --addtag {{ patch_snapshot_tag }}
+    {{ precheck_root_vg }}/{{ precheck_root_lvname }}
+  changed_when: true
+  when: precheck_snapshot_exists.rc != 0
+
+- name: Report the snapshot to roll back to
+  ansible.builtin.debug:
+    msg: "Rollback point: {{ precheck_root_vg }}/{{ patch_snapshot_name }} (lvconvert --merge {{ precheck_root_vg }}/{{ patch_snapshot_name }})"

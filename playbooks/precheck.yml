@@ -3,5 +3,7 @@
   hosts: rhel8
   become: true
   gather_facts: true
+  vars:
+    patch_snapshot_enabled: false  # readiness check only: never create snapshots here
   roles:
     - role: precheck

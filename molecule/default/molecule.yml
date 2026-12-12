@@ -25,6 +25,7 @@ provisioner:
         satellite_server: localhost
         precheck_check_satellite: false
         patch_security_only: false
+        patch_snapshot_enabled: false  # containers have no LVM root
         precheck_min_free_mb:
           /: 256
 verifier:
