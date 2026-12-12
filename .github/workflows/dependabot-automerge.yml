@@ -34,7 +34,8 @@ jobs:
             echo "PR #$pr contains a major version update: leaving it for review"
             exit 0
           fi
-          failing=$(gh pr checks "$pr" -R "$REPO" --json state --jq '[.[] | select(.state != "SUCCESS" and .state != "SKIPPED" and .state != "NEUTRAL")] | length')
+          failing=$(gh pr checks "$pr" -R "$REPO" --json state \
+            --jq '[.[] | select(.state != "SUCCESS" and .state != "SKIPPED" and .state != "NEUTRAL")] | length')
           if [ "$failing" != "0" ]; then
             echo "PR #$pr still has $failing check(s) not green: not merging yet"
             exit 0
